@@ -7,13 +7,27 @@ import os
 from aiogram.filters.command import Command
 from aiogram.exceptions import AiogramError
 from aiogram.filters import CommandStart
-from aiogram.types import Message
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import StatesGroup, State
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from dotenv import load_dotenv
 from logger import Log
 from managers.UserManager import UserManager
 
 
+class SetupStates(StatesGroup):
+    waiting_value = State()
+
 class TelegramBot:
+
+    SETUP_FIELDS = {
+        "name": "Имя",
+        "age": "Возраст",
+        "sex": "Пол",
+        "location": "Локация"
+    }
+
     def __init__(self):
         self.log = Log("telegram", "telegram").logger
         self.log.info("---------------------------------------------NEW SESSION----------------------------------------------------")
@@ -22,7 +36,7 @@ class TelegramBot:
         try:
             self.router = Router()
             self.bot = Bot(token=token)
-            self.dp = Dispatcher()
+            self.dp = Dispatcher(storage=MemoryStorage())
             self.dp.include_router(router=self.router)
             self._register_handlers()
             self.user_manager = UserManager()
@@ -30,23 +44,76 @@ class TelegramBot:
         except AiogramError as e:
             self.log.error(f"Бот обрушился с ошибкой {e}")
 
-
     def _register_handlers(self):
         self.log.info("Регестрирую handlers")
         self.router.message.register(self.start_cmd, CommandStart())
         self.router.message.register(self.setup_user_profile, Command('setup'))
+        self.router.message.register(self.show_user_info, Command('info'))
+        self.router.callback_query.register(self.on_setup_field_selected, F.data)
+        self.router.message.register(self.process_setup_value, SetupStates.waiting_value, F.text)
         self.router.message.register(self.echo_text, F.text)
 
 
-    async def setup_user_profile(self, message):
-        await message.answer("setup acc")
+
+
+    def _get_setup_keyboard(self) -> InlineKeyboardMarkup:
+        buttons = [
+            [InlineKeyboardButton(text=label, callback_data=f"setup:{field}")]
+            for field, label in self.SETUP_FIELDS.items()
+        ]
+        return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+    async def on_setup_field_selected(self, callback: CallbackQuery, state: FSMContext):
+        field = callback.data.split(":")[1]  # Получаем "name", "age" или "sex"
+        await state.update_data(selected_field=field)
+        await state.set_state(SetupStates.waiting_value)
+
+        await callback.message.answer(f"Введите новое значение для поля «{self.SETUP_FIELDS[field]}»:")
+        await callback.answer()
+
+
+    async def show_user_info(self, message: Message):
+        await self.send_str_message(message.from_user.id, str(self.user_manager.get_user_by_id(message.from_user.id).toDict()))
+
+
+
+    async def process_setup_value(self, message: Message, state: FSMContext):
+        data = await state.get_data()
+        field = data["selected_field"]
+        value = message.text.strip()
+        user = self.user_manager.get_user_by_id(message.from_user.id)
+        user_dict = user.toDict()
+        # Простая проверка для числового поля age
+        if field == "age":
+            if not value.isdigit():
+                await message.answer("Возраст должен быть числом. Попробуйте ещё раз:")
+                return
+            value = int(value)
+
+        user_dict[field] = value
+
+        # Обновляем поле в твоём user_manager (подставь свой метод обновления)
+
+        self.user_manager.update_user(user_dict)
+
+        await message.answer(f"Поле «{self.SETUP_FIELDS[field]}» успешно обновлено!")
+        await state.clear()
+
+
+
+    async def setup_user_profile(self, message: Message, state: FSMContext):
+        await state.clear()
+        await message.answer(
+            "Выберите, что хотите настроить:",
+            reply_markup=self._get_setup_keyboard(),
+        )
 
 
     async def send_str_message(self, user_id, message_text: str):
         await self.bot.send_message(user_id, text=message_text)
 
 
-    async def start_cmd(self, message: Message):
+    async def start_cmd(self, message: Message, state: FSMContext):
         """
         Реакция на /start
         """
@@ -85,6 +152,7 @@ class TelegramBot:
                 "age": 0,
                 "sex": ''
             })
+            await self.setup_user_profile(message, state)
 
     async def echo_text(self, message):
         await message.answer(message.text)

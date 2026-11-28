@@ -11,6 +11,13 @@ class UserManager:
         return self.dataManager.get_user_by_id(user_id)
 
 
+    def update_user(self, user: dict | User):
+        if isinstance(user, dict):
+            return self.dataManager.update_user(User(**user))
+        else:
+            return self.dataManager.update_user(user)
+
+
     def create_and_save_user(self, user_dict: dict):
         user = User(**user_dict)
         if self.dataManager.get_user_by_id(user.id):

@@ -29,6 +29,18 @@ class DataManager:
             return False
 
 
+    def update_user(self, user):
+        self.log.info(f"Обновляю информацию о user {user.id}: {user.toDict()}")
+        try:
+            #TODO Добавить еще и локально обновление user
+            return self.database.update_user(user)
+        except Exception as e:
+            self.log.error(f"Произошла ошибка при обновлении user: {e}")
+            return
+
+
+
+
     def get_user_by_id(self, userid):
         """
         возвращает объект класса User

@@ -68,6 +68,7 @@ class Database:
 
 
 
+
     def db_class_to_target_class(self, db_obj: DbBan | DbReport, target_cls: type[Ban] | type[Report]) -> Ban | Report | None:
         """
         Переделывает из базы данных в норм класс
@@ -135,7 +136,7 @@ class Database:
         return User(**data)
 
 
-    def get_user_by_id(self, user_id: str) -> User | None:
+    def get_user_by_id(self, user_id: str, convert_to_User = True) -> DbUser | User | None:
         """
         :param user_id: уникальный id пользователя
         :return: Возвращает объет класса User или None. Если пользователя не существует.
@@ -144,7 +145,24 @@ class Database:
         with self.Session() as session:
             stmt = select(DbUser).options(selectinload(DbUser.bans), selectinload(DbUser.reports)).where(DbUser.id == user_id)
             user = session.execute(stmt).scalar_one_or_none()
-            return self.db_user_to_user(user)
+            if convert_to_User:
+                return self.db_user_to_user(user)
+            else:
+                return user
+
+    def update_user(self, user: User) -> bool:
+        self.log.info(f"Обновняю информацию в базе данных о user: {user.id}: {user.toDict()}")
+        try:
+            with self.Session() as session:
+                user_db = self.user_to_db_user(user)
+                with session.begin():
+                    session.merge(user_db)
+                return True
+        except sqlalchemy.exc.SQLAlchemyError as e:
+            self.log.error(f"Не получилось обновить User в базе данных: {e}")
+            return False
+
+
 
 
     def save_user(self, user: User):
@@ -153,7 +171,7 @@ class Database:
         :param user: объект класса User
         :return: True при успешном создании, False при ошибке
         """
-        self.log.info(f"Сохраняю User в базу данных: {user.toDict()}")
+        self.log.info(f"Сохраняю нового User в базу данных: {user.toDict()}")
         db_user = self.user_to_db_user(user)
         if db_user:
             try:
@@ -164,6 +182,7 @@ class Database:
             except sqlalchemy.exc.SQLAlchemyError as e:
                 self.log.error(f"Ошибка при сохранении User в базу данных: {e}")
                 return False
+        return False
 
 
     def get_all_users(self) -> list[User]:
