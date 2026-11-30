@@ -141,7 +141,7 @@ class User:
             "language": self.language,
             "current_status": self.current_status,
             "location": self.location,
-            "connected_to": self.connected_to_id,
+            "connected_to_id": self.connected_to_id,
             "comment": self.comment,
             "reports": self.reports,
             "bans": self.bans,
