@@ -135,7 +135,6 @@ class Database:
         data["reports"] = [self.db_class_to_target_class(r, Report) for r in db_user.reports]
         return User(**data)
 
-
     def get_user_by_id(self, user_id: str, convert_to_User = True) -> DbUser | User | None:
         """
         :param user_id: уникальный id пользователя
