@@ -16,7 +16,7 @@ class Status(Enum):
 
 
 class User:
-    def __init__(self, id, name, age, sex, tags: list = [], location: str = None, comment: str = "", connected_to_id:str | None = None, current_status: Status | None = None, is_admin:bool = False, reports: list[Report] = [], bans: list[Ban] = [], log: list = []):
+    def __init__(self, id, name, age, sex, language='ru', tags: list = [], location: str = None, comment: str = "", connected_to_id:str | None = None, current_status: Status | None = None, is_admin:bool = False, reports: list[Report] = [], bans: list[Ban] = [], log: list = []):
         """
         **Создает нового пользователя**\n
         *id* - id пользователя **(неизменяемое)** \n
@@ -31,6 +31,7 @@ class User:
         *is_admin* - является ли пользователь администратором (True, False)\n
         *reports* - жалобы на пользователя\n
         *bans* - блокировки пользователя\n
+        *language* - язык, который использует пользователь
         *log* - log именно этого пользователя
         """
 
@@ -39,6 +40,7 @@ class User:
         self.age = age
         self.sex = sex
         self.location = location
+        self.language = language
         self.tags = tags
         self.current_status = current_status
         self.connected_to_id: str | None = connected_to_id
@@ -136,6 +138,7 @@ class User:
             "age": self.age,
             "sex": self.sex,
             "tags": self.tags,
+            "language": self.language,
             "current_status": self.current_status,
             "location": self.location,
             "connected_to": self.connected_to_id,

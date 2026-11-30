@@ -23,6 +23,7 @@ class DbUser(Base):
     age = Column(Integer)
     sex = Column(CHAR)
     location = Column(String)
+    language = Column(String)
     is_admin = Column(Boolean)
     tags = Column(JSON, default=list)
     current_status = Column(String)
